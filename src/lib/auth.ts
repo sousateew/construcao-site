@@ -9,6 +9,10 @@ export const AUTH_TOKEN_TTL_SECONDS = 60 * 60 * 8;
 const JWT_ISSUER = 'gremio-construcao';
 const JWT_AUDIENCE = 'gremio-admin';
 
+// Valor público que já esteve no .env.example: nunca pode assinar tokens em produção.
+const LEAKED_EXAMPLE_SECRET =
+  'troque-por-um-segredo-forte-com-32-caracteres-ou-mais';
+
 /**
  * Lê e valida o segredo JWT apenas quando a autenticação é usada (em runtime).
  * A validação não acontece no carregamento do módulo para não quebrar o
@@ -27,9 +31,12 @@ function getJwtSecret(): Uint8Array {
     );
   }
 
-  if (isProduction && rawJwtSecret.length < 32) {
+  if (
+    isProduction &&
+    (rawJwtSecret.length < 32 || rawJwtSecret === LEAKED_EXAMPLE_SECRET)
+  ) {
     throw new Error(
-      'JWT_SECRET fraco. Em produção use um segredo com pelo menos 32 caracteres.'
+      'JWT_SECRET fraco. Em produção use um segredo aleatório com pelo menos 32 caracteres.'
     );
   }
 

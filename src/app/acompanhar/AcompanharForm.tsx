@@ -9,7 +9,6 @@ import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 
 interface Manifestation {
-  id: string;
   protocol: string;
   type: string;
   tema: string | null;
@@ -18,8 +17,6 @@ interface Manifestation {
   status: string;
   responseText: string | null;
   createdAt: string;
-  authorName: string | null;
-  authorEmail: string | null;
 }
 
 const STATUS_META: Record<
@@ -71,7 +68,7 @@ export function AcompanharForm() {
     }
   };
 
-  // Consulta automática quando vem do envio (?protocolo=GC-2026-XXXX)
+  // Consulta automática quando vem do envio (?protocolo=GC-2026-XXXXXXXXXXXX)
   useEffect(() => {
     const fromUrl = searchParams.get('protocolo');
     if (fromUrl) {
@@ -112,7 +109,7 @@ export function AcompanharForm() {
           <h1 className="page-title mt-3">Consulte seu protocolo</h1>
           <p className="mt-4 text-ink-soft">
             Digite o código que você recebeu ao enviar a manifestação (exemplo:
-            GC-2026-X7K9) para ver o andamento e a resposta do Grêmio.
+            GC-2026-X7K9M2PQ4RTV) para ver o andamento e a resposta do Grêmio.
           </p>
         </div>
 
@@ -122,7 +119,7 @@ export function AcompanharForm() {
               type="text"
               value={protocol}
               onChange={(e) => setProtocol(e.target.value.toUpperCase())}
-              placeholder="GC-2026-X7K9"
+              placeholder="GC-2026-X7K9M2PQ4RTV"
               className="input-collage flex-1 font-mono text-lg tracking-[0.12em] uppercase"
               required
               disabled={loading}
@@ -210,25 +207,6 @@ export function AcompanharForm() {
                 </p>
               )}
             </div>
-
-            {/* Dados do autor, se houver */}
-            {(manifestation.authorName || manifestation.authorEmail) && (
-              <div className="panel p-5">
-                <p className="field-label">Identificação</p>
-                <p className="text-sm text-ink-soft">
-                  {manifestation.authorName || 'Anônimo'}
-                  {manifestation.authorEmail && (
-                    <>
-                      {' '}
-                      ·{' '}
-                      <span className="text-terracotta">
-                        {manifestation.authorEmail}
-                      </span>
-                    </>
-                  )}
-                </p>
-              </div>
-            )}
 
             <div className="pt-1">
               <Link

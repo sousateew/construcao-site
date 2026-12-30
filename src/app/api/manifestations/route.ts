@@ -1,4 +1,5 @@
 import { NextResponse, after } from 'next/server';
+import { randomInt } from 'crypto';
 import { prisma } from '@/lib/prisma';
 import { getClientIp, rateLimit, rateLimitResponse } from '@/lib/rate-limit';
 import { sendManifestationEmails } from '@/lib/emails';
@@ -87,32 +88,11 @@ export async function POST(request: Request) {
     }
     const cleanTema = typeof tema === 'string' && tema ? tema : null;
 
-    // Gera protocolo seguro: GC-2026-X7K9 (aleatório, não sequencial)
-    const year = new Date().getFullYear();
+    // O protocolo é a única credencial da consulta pública: precisa ser imprevisível.
+    // 32^12 combinações; colisão é desprezível e barrada pelo índice único.
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // Remove chars confusos (O,0,I,1)
-    let protocol: string;
-    let attempts = 0;
-    
-    do {
-      const randomPart = Array.from({ length: 6 }, () => 
-        chars[Math.floor(Math.random() * chars.length)]
-      ).join('');
-      protocol = `GC-${year}-${randomPart}`;
-      
-      // Verifica se já existe (muito improvável com 36^6 combinações)
-      const existing = await prisma.manifestation.findUnique({
-        where: { protocol },
-      });
-      
-      if (!existing) break;
-      attempts++;
-    } while (attempts < 10);
-    
-    if (attempts >= 10) {
-      // Fallback extremamente raro: usa timestamp + random
-      const fallback = Date.now().toString(36).toUpperCase().slice(-6);
-      protocol = `GC-${year}-${fallback}`;
-    }
+    const code = Array.from({ length: 12 }, () => chars[randomInt(chars.length)]).join('');
+    const protocol = `GC-${new Date().getFullYear()}-${code}`;
 
     // Cria a manifestação
     const manifestation = await prisma.manifestation.create({

@@ -8,7 +8,7 @@ const isBcryptHash = (value: string) => /^\$2[aby]\$\d{2}\$/.test(value);
 
 async function main() {
   const adminEmail = process.env.SEED_ADMIN_EMAIL?.trim() || 'admin@gremio.local';
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD || 'admin';
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD;
   const adminName = process.env.SEED_ADMIN_NAME?.trim() || 'Administrador';
 
   let admin = await prisma.user.findUnique({
@@ -16,6 +16,11 @@ async function main() {
   });
 
   if (!admin) {
+    if (!adminPassword || adminPassword.length < 12) {
+      throw new Error(
+        'Defina SEED_ADMIN_PASSWORD com pelo menos 12 caracteres para criar o admin.'
+      );
+    }
     admin = await prisma.user.create({
       data: {
         email: adminEmail,

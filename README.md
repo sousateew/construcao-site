@@ -9,7 +9,7 @@
 | Item | Detalhe |
 |------|---------|
 | **Problema** | Alunos sem canal estruturado, rastreável e seguro para falar com o Grêmio |
-| **Solução** | Formulário multi-tipo + protocolo aleatório `GC-2026-XXXXXX` + acompanhamento público sem login |
+| **Solução** | Formulário multi-tipo + protocolo aleatório `GC-2026-XXXXXXXXXXXX` + acompanhamento público sem login |
 | **Público** | Alunos (envio e acompanhamento), membros do Grêmio (painel restrito) |
 | **Privacidade** | Anonimato real por padrão; nome e contato são opcionais |
 | **Custo** | Zero — Vercel Hobby + Neon Free (Postgres) + Vercel Blob Hobby; sem cartão de crédito |
@@ -94,6 +94,7 @@ O envio de e-mails é **opcional** e *best-effort* (templates em `src/lib/emails
 - **Rate limit** em memória por IP:
   - login: 5 tentativas/min;
   - manifestações: 10 envios/min;
+  - consulta de protocolo: 30/min;
   - upload: 20 envios/min.
 - **Headers de segurança** em `next.config.ts`: CSP, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy` e HSTS em produção.
 - **Upload** valida tamanho (5 MB), MIME e **magic bytes** reais (JPEG, PNG, GIF, WebP, AVIF), e reencoda tudo para **WebP** (largura máxima 1600px, qualidade 80) com `sharp` antes de salvar.
@@ -102,7 +103,8 @@ O envio de e-mails é **opcional** e *best-effort* (templates em `src/lib/emails
 - **Limites de tamanho** (API + `maxLength` nos formulários):
   - manifestação: título 140, mensagem 2.000, nome 100, contato 254 caracteres; resposta do admin 5.000;
   - notícia: título 160, resumo 300, conteúdo 30.000, categoria 40, link 500 caracteres.
-- `JWT_SECRET` forte é obrigatório em produção (32+ caracteres). A validação acontece em **runtime** (em `src/lib/auth.ts`, na primeira operação de auth) e não no carregamento do módulo — assim o `next build` não falha quando a variável ainda não está disponível no build.
+- A consulta pública por protocolo nunca devolve nome nem contato do autor.
+- `JWT_SECRET` forte é obrigatório em produção (32+ caracteres; o antigo valor de exemplo é recusado). A validação acontece em **runtime** (em `src/lib/auth.ts`, na primeira operação de auth) e não no carregamento do módulo — assim o `next build` não falha quando a variável ainda não está disponível no build.
 
 > O rate limit em memória funciona em processo único (`next start`). Para múltiplas instâncias/serverless, trocar por Redis/Upstash.
 
@@ -125,7 +127,7 @@ O envio de e-mails é **opcional** e *best-effort* (templates em `src/lib/emails
 | Método | Rota | Auth | Descrição |
 |--------|------|------|-----------|
 | `POST` | `/api/manifestations` | Público | Cria manifestação (tipo, tema opcional, título, conteúdo) e retorna protocolo |
-| `GET` | `/api/manifestations/[protocol]` | Público | Consulta manifestação por protocolo |
+| `GET` | `/api/manifestations/[protocol]` | Público | Consulta manifestação por protocolo (sem nome nem contato do autor) |
 | `GET` | `/api/news` | Público | Lista notícias publicadas |
 | `POST` | `/api/auth/login` | Público | Login do admin (bcrypt + JWT) |
 | `POST` | `/api/auth/logout` | Público | Remove o cookie de sessão |
@@ -212,6 +214,7 @@ cp .env.example .env
 # Edite o .env:
 # - DATABASE_URL (pooled) e DIRECT_URL (direta) do branch de dev do Neon, sem &channel_binding
 # - JWT_SECRET forte
+# - SEED_ADMIN_PASSWORD (12+ caracteres), exigida pelo seed
 # - BLOB_READ_WRITE_TOKEN é opcional em dev (sem ele, uploads ficam em storage/uploads/news/)
 # - E-mails são opcionais (RESEND_API_KEY vazio = desligados)
 
@@ -229,10 +232,8 @@ npm run dev
 
 ### Login inicial do painel (dev)
 
-Sem `SEED_ADMIN_EMAIL`/`SEED_ADMIN_PASSWORD`, o seed cria:
-
-- **E-mail**: `admin@gremio.local`
-- **Senha**: `admin`
+- **E-mail**: `SEED_ADMIN_EMAIL` (padrão `admin@gremio.local`)
+- **Senha**: `SEED_ADMIN_PASSWORD` (sem padrão; o seed falha se faltar ou tiver menos de 12 caracteres)
 
 > Em produção, defina `SEED_ADMIN_EMAIL`, `SEED_ADMIN_NAME` e `SEED_ADMIN_PASSWORD` (senha forte) **apenas no momento de rodar o seed** — nunca comite esses valores.
 
@@ -249,7 +250,7 @@ Sem `SEED_ADMIN_EMAIL`/`SEED_ADMIN_PASSWORD`, o seed cria:
 | `EMAIL_FROM` | Não | `Grêmio Construção <naoresponda@dominio>` | Remetente (padrão: `onboarding@resend.dev`, só entrega ao dono da conta) |
 | `ADMIN_NOTIFICATION_EMAIL` | Não | `gremio@escola.com` | Recebe alerta de nova manifestação (vazio = desligado) |
 | `SEED_ADMIN_EMAIL` | Não (só seed) | `admin@escola.com` | E-mail do admin criado pelo seed (padrão `admin@gremio.local`) |
-| `SEED_ADMIN_PASSWORD` | Não (só seed) | senha forte | Senha do admin criado pelo seed (padrão `admin`) |
+| `SEED_ADMIN_PASSWORD` | Só para criar o admin | senha forte | Senha do admin criado pelo seed (12+ caracteres, sem padrão) |
 | `SEED_ADMIN_NAME` | Não (só seed) | `Nome do admin` | Nome do admin criado pelo seed (padrão `Administrador`) |
 | `NEXTAUTH_SECRET` | Não | — | Legado; não usado pela auth atual |
 | `NEXTAUTH_URL` | Não | `http://localhost:3000` | Legado; não usado pela auth atual |
@@ -288,16 +289,16 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"
 - **Produção**: branch principal (`main`/`primary`) do mesmo projeto Neon, configurado nas variáveis da Vercel.
 - **Conexões**: `DATABASE_URL` usa o endpoint **pooled** (`-pooler`) para o runtime serverless; `DIRECT_URL` usa o endpoint direto para `prisma db push`. Remova `&channel_binding=require` das duas strings ao copiar do console do Neon.
 - **Schema**: `prisma/schema.prisma`. Sem histórico de migrations — o schema é aplicado com `npx prisma db push` (dev e produção).
-- **Seed**: cria o admin com hash bcrypt e as 3 notícias iniciais. Usa `SEED_ADMIN_EMAIL`, `SEED_ADMIN_NAME` e `SEED_ADMIN_PASSWORD` se definidos (padrão de dev: `admin@gremio.local` / `admin`).
+- **Seed**: cria o admin com hash bcrypt e as 3 notícias iniciais. Usa `SEED_ADMIN_EMAIL`, `SEED_ADMIN_NAME` e `SEED_ADMIN_PASSWORD` (esta é obrigatória para criar o admin, 12+ caracteres).
 - **Capacidade (Neon Free, 1 GiB)**: manifestações ~2–3 KB e notícias ~2–3 KB → centenas de milhares de registros; os limites de tamanho nas APIs são a principal proteção contra abuso.
 
 ### Protocolo
 
-O protocolo é **aleatório**, no formato `GC-2026-XXXXXX`:
+O protocolo é **aleatório**, no formato `GC-2026-XXXXXXXXXXXX`:
 
-- 6 caracteres alfanuméricos;
+- 12 caracteres alfanuméricos gerados com `crypto.randomInt`;
 - alfabeto sem caracteres confusos (`O`, `0`, `I`, `1`);
-- verificação de duplicidade com fallback por timestamp.
+- duplicidade barrada pelo índice único do banco.
 
 ---
 

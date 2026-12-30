@@ -81,12 +81,12 @@ D:\ObsidianProjets\Construcao\
   - token em cookie `auth-token` (`httpOnly`, `SameSite=Lax`, `Secure` em produção);
   - validade de 8 horas;
   - `issuer: gremio-construcao`, `audience: gremio-admin`;
-  - `JWT_SECRET` obrigatório e forte em produção.
+  - `JWT_SECRET` obrigatório e forte em produção (o antigo valor de exemplo é recusado).
 - Senhas com `bcrypt` (12 rounds) em `src/lib/password.ts`.
 - Rotas admin usam `requireAdmin()` e mapeiam erros para `401`/`403`.
 - **Alunos nunca logam** — enviam anônimo/identificado sem conta.
 - Apenas `ADMIN` acessa o painel atualmente. Não há middleware; a proteção é feita nas rotas de API e na tela `/admin`.
-- Rate limit em `src/lib/rate-limit.ts`: login 5/min, manifestações 10/min, upload 20/min (por IP, em memória).
+- Rate limit em `src/lib/rate-limit.ts`: login 5/min, manifestações 10/min, consulta de protocolo 30/min, upload 20/min (por IP, em memória).
 
 ### Convenções de Código (Resumo)
 
@@ -143,6 +143,7 @@ D:\ObsidianProjets\Construcao\
 
 - **Tipo** (obrigatório): `SUGESTAO`, `RECLAMACAO`, `IDEIA`, `RELATO`, `DEMANDA`, `OUTRO` — validado em `POST /api/manifestations`. No `/enviar`, os 5 primeiros são cartões-botão e `OUTRO` é o link "Não sei onde encaixar".
 - **Tema** (opcional): lista fixa `MANIFESTATION_TEMAS` em `src/lib/manifestation.ts` (Ensino, Estrutura, Eventos, Esportes, Cultura, Convivência, Alimentação, Tecnologia, Outro). A API valida com `isValidTema`; o valor é gravado como texto (`Manifestation.tema`) e exibido em `/acompanhar`, painel admin (tabela, busca, detalhe e distribuição por tema na Visão geral) e e-mails.
+- **Protocolo**: `GC-<ano>-` + 12 caracteres de `crypto.randomInt`. É a única credencial da consulta pública, que nunca devolve `authorName`/`authorEmail`.
 - **Anonimato**: `authorName`/`authorEmail` são opcionais; o checkbox "Quero enviar anonimamente" limpa e desabilita os dois no formulário.
 - Sem `RESEND_API_KEY`, nada é enviado. Padrão de remetente `Grêmio Construção <onboarding@resend.dev>` só entrega ao dono da conta Resend; para alunos, verificar domínio e definir `EMAIL_FROM`.
 
@@ -159,7 +160,7 @@ D:\ObsidianProjets\Construcao\
 | `EMAIL_FROM` | Não | Remetente verificado no Resend (padrão `onboarding@resend.dev`) |
 | `ADMIN_NOTIFICATION_EMAIL` | Não | Alerta de nova manifestação (vazio desliga) |
 | `SEED_ADMIN_EMAIL` | Não (só seed) | Admin criado pelo seed (padrão `admin@gremio.local`) |
-| `SEED_ADMIN_PASSWORD` | Não (só seed) | Senha do admin criado pelo seed (padrão `admin`) |
+| `SEED_ADMIN_PASSWORD` | Só para criar o admin | Senha do admin criado pelo seed (12+ caracteres, sem padrão) |
 | `SEED_ADMIN_NAME` | Não (só seed) | Nome do admin criado pelo seed (padrão `Administrador`) |
 | `NEXTAUTH_SECRET` | Não | Legado; não usado pela auth atual |
 | `NEXTAUTH_URL` | Não | Legado; não usado pela auth atual |
